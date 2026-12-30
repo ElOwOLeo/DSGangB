@@ -28,14 +28,13 @@ TARGET   := ragdollbrawl
 export GAME_TITLE := Ragdoll Brawl
 export GAME_SUBTITLE1 := Prototype
 export GAME_SUBTITLE2 := devkitARM
-export GAME_ICON := $(CURDIR)/icon.bmp
 BUILD    := build
 SOURCES  := source
 INCLUDES := include
 DATA     := data
 GRAPHICS :=
 AUDIO    :=
-ICON     :=
+ICON     := icon.bm
 
 # specify a directory which contains the nitro filesystem
 # this is relative to the Makefile
