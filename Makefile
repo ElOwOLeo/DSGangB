@@ -34,7 +34,7 @@ INCLUDES := include
 DATA     := data
 GRAPHICS :=
 AUDIO    :=
-ICON     := icon.bm
+ICON     := icon.bmp
 
 # specify a directory which contains the nitro filesystem
 # this is relative to the Makefile
