@@ -4,4 +4,4 @@ Compilar en GitHub: subir el contenido de esta carpeta a un repositorio, abrir l
 
 Compilar en Codespaces: Code > Codespaces > Create, y en la terminal ejecutar `make`.
 
-Pendiente: Paso 2 (LAN WPA2) y Paso 3 (NiFi). `source/net_stub.c` ocupa su lugar por ahora.
+Paso 2 (LAN WPA2) incluido: menu LAN PLAY. Prueba desde PC: python tools/net_client.py IP_DE_LA_DSI. Pendiente: Paso 3 (NiFi).

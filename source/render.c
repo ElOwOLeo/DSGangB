@@ -96,7 +96,7 @@ static void drawNames(int c,int s,const int *m){ static char name[11]="P1";
     int n=0; for(int i=0;i<PersonalData->nameLen&&n<10;i++){ int ch=PersonalData->name[i]; if(ch>='a'&&ch<='z') ch-=32; if(ch>=32&&ch<=90) name[n++]=ch; } if(n) name[n]=0; }
   dmaFillWords(0,overlay,256*192); if(!showNames||screenState<=STATE_SETTINGS) return;
   for(int f=0;f<fighterCount;f++){ if(fighters[f].out) continue; const int *h=nodes[f*BODY].pos; int rx=h[0]-camera[0], rz=h[2]-camera[1], yc=cosLerp(cameraYaw), ys=sinLerp(cameraYaw); int hx=(((rx*yc+rz*ys)>>12)+camera[0])>>1, hy=(h[1]+1700)>>1, hz=(((rz*yc-rx*ys)>>12)+camera[1])>>1, x=hx+m[9], y=(int)(((long long)c*hy-(long long)s*hz)>>12)+m[10], z=(int)(((long long)s*hy+(long long)c*hz)>>12)+m[11];
-    if(z>-2000) continue; const char *t=f==netSlot?name:(netState&&f<2)?(f?"P2":"P1"):(botEnabled?"CPU":"DUM"); int len=0; while(t[len]) len++;
+    if(z>-2000) continue; const char *t=f==netSlot?name:(netState&&f<2)?netNames[f]:(botEnabled?"CPU":"DUM"); int len=0; while(t[len]) len++;
     int sx=128+(int)((long long)x*206/-z)-len*3, sy=96-(int)((long long)y*206/-z)-8;
     for(int k=0;k<len;k++) for(int j=0;j<11;j++) for(int i=0;i<6;i++) if(font[t[k]-32][j]>>i&1) pixel(sx+k*6+i,sy+j,1); } }
 static void drawExtras(void){

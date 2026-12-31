@@ -28,6 +28,7 @@ TARGET   := ragdollbrawl
 export GAME_TITLE := Ragdoll Brawl
 export GAME_SUBTITLE1 := Prototype
 export GAME_SUBTITLE2 := devkitARM
+#export GAME_ICON := $(CURDIR)/icon.bmp
 BUILD    := build
 SOURCES  := source
 INCLUDES := include
@@ -54,7 +55,7 @@ LDFLAGS   = -specs=ds_arm9.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project (order is important)
 #---------------------------------------------------------------------------------
-LIBS := -lnds9
+LIBS := -ldswifi9 -lnds9
 
 # automatigically add libraries for NitroFS
 ifneq ($(strip $(NITRO)),)

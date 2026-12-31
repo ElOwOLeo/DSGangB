@@ -4,15 +4,13 @@
 #include "font.h"
 #include "cover.h"
 #include "net.h"
-#include "wifi.h"
+#include "netmenu.h"
 #include "lan.h"
 extern volatile int Wifi_InitStep;
 typedef struct { short x, y, w, h; const char *label; int action; } Button;
 enum { GO_VS=1, GO_PRACTICE, GO_CUSTOM, GO_SETTINGS, GO_MENU, GO_MULTI, GO_EXIT, GO_HOST, GO_JOIN, HELP, MODE, HORN, CONFETTI, LINK, TYPE_OK, TYPE_BACK, NET_MAP, NET_CPUS, REMATCH, CHANGE_MAP, ROUNDS, DEFAULTS, RESTART, COLOR_A, COLOR_B, HAT_A, HAT_B, DRESS, DRESS_B, PAGE, FOES, PAUSE, NEXTMAP, STAGE=100, TUNE=130, TYPE_KEY=140 };
 static u16 *screen;
 static Button buttons[24];
-static int useLan, typing, addressLength=10;
-static char address[16]="192.168.1.";
 static int count;
 static const char *colors[8]={"BLUE","RED","GREEN","YELLOW","PINK","PURPLE","ORANGE","WHITE"};
 static int page, multiNotice, helping;
@@ -23,18 +21,14 @@ static const char *hats[9]={"NONE","CAP","CROWN","HELMET","VISOR","MOHAWK","AFRO
 static const char *outfits[9]={"NO OUTFIT","SUIT","OVERALLS","CAPE","STRIPES","CHICKEN","SHARK","LUCHADOR","TIE"};
 static int showCover=1;
 static void rectangle(int x,int y,int w,int h,u16 color){ for(int j=y;j<y+h;j++) for(int i=x;i<x+w;i++) screen[j*256+i]=color|BIT(15); }
-static void text(int x,int y,const char *s,u16 color){ for(;*s;s++,x+=7) for(int j=0;j<11;j++) for(int i=0;i<7;i++) if(font[*s-32][j]>>i&1) screen[(y+j)*256+x+i]=color|BIT(15); }
-static void number(int x,int y,int v){ char out[6]; int n=5; out[5]=0; do{ out[--n]='0'+v%10; v/=10; }while(v&&n); text(x,y,out+n,RGB15(31,31,31)); }
-static void add(int x,int y,int w,int h,const char *label,int action){ buttons[count++]=(Button){x,y,w,h,label,action}; rectangle(x,y,w,h,RGB15(8,8,17)); text(x+6,y+(h-11)/2,label,RGB15(31,31,31)); }
+void text(int x,int y,const char *s,u16 color){ for(;*s;s++,x+=7) for(int j=0;j<11;j++) for(int i=0;i<7;i++) if(font[*s-32][j]>>i&1) screen[(y+j)*256+x+i]=color|BIT(15); }
+void number(int x,int y,int v){ char out[6]; int n=5; out[5]=0; do{ out[--n]='0'+v%10; v/=10; }while(v&&n); text(x,y,out+n,RGB15(31,31,31)); }
+void add(int x,int y,int w,int h,const char *label,int action){ buttons[count++]=(Button){x,y,w,h,label,action}; rectangle(x,y,w,h,RGB15(8,8,17)); text(x+6,y+(h-11)/2,label,RGB15(31,31,31)); }
 void drawUi(void){ u16 white=RGB15(31,31,31); count=0; if(showCover){ dmaCopy(cover,screen,sizeof(cover)); return; }
   if(helping){ static const char *lines[9]={"D-PAD: MOVE","L / R: GRAB (HOLD)","X: LIFT WHILE GRABBING","X: HEADBUTT  (AIR: DROPKICK)","Y / A: PUNCH    B: JUMP","CLIMB: GRAB WALL + UP OR B","THROW: WALK, THEN LET GO","SELECT: NAMES  START: PAUSE","KO: MASH BUTTONS"};
     rectangle(0,0,256,192,RGB15(3,3,7)); text(76,6,"CONTROLS",RGB15(31,31,0)); for(int i=0;i<9;i++) text(10,26+i*16,lines[i],white); add(78,170,100,20,"OK",HELP); return; } rectangle(0,0,256,192,RGB15(3,3,7));
-  if(screenState==STATE_MENU){ add(8,24,116,40,"VS CPU",GO_VS); add(132,24,116,40,"PRACTICE",GO_PRACTICE); add(8,76,116,40,"LOBBY",GO_CUSTOM); add(132,76,116,40,"SETTINGS",GO_SETTINGS); add(8,128,116,40,"NET: SOON",0); add(132,128,116,40,"EXIT",GO_EXIT); add(226,2,28,20,"?",HELP); }
-  if(screenState==STATE_MULTI&&typing){ static const char *pad[12]={"1","2","3","4","5","6","7","8","9",".","0","DEL"}; text(8,6,"HOST IP",white); text(80,6,address,RGB15(31,31,0));
-    for(int i=0;i<12;i++) add(20+(i%3)*74,26+(i/3)*32,68,28,pad[i],TYPE_KEY+i); add(20,158,142,30,"CONNECT",TYPE_OK); add(168,158,68,30,"BACK",TYPE_BACK); return; }
-  if(screenState==STATE_MULTI){ if(useLan){ char mine[16]; lanAddress(mine); text(8,66,lanStatus==LAN_READY?mine:lanStatus==LAN_CONNECTING?"CONNECTING":lanStatus==LAN_FAILED?"NO NETWORK":"OPEN / WEP ONLY",white); if(lanStatus==LAN_READY) text(130,66,"PORT 7777",white); }
-    if(netState==NET_OFF) add(196,2,56,20,useLan?"LAN":"NIFI",LINK); text(60,6,"LOCAL MULTIPLAYER",white); if(netState==NET_HOSTING) text(40,30,"WAITING FOR PLAYER...",RGB15(31,31,0)); else if(netState==NET_JOINING) text(50,30,"SEARCHING HOST...",RGB15(31,31,0)); else { add(8,26,116,36,"HOST",GO_HOST); add(132,26,116,36,"JOIN",GO_JOIN); if(multiNotice) { text(40,82,"WIFI FAILED AT STEP",RGB15(31,6,0)); number(180,82,Wifi_InitStep); } }
-    static const char *modes[3]={"BRAWL","KING","BOMB"}; if(!multiNotice) text(8,82,"HOST SETTINGS",white); add(8,98,240,28,stages[level].name,NET_MAP); add(8,132,116,26,modes[gameMode],MODE); add(132,132,116,26,"CPUS",NET_CPUS); number(220,139,opponents-1); add(70,164,116,26,"BACK",GO_MENU); }
+  if(screenState==STATE_MENU){ add(8,24,116,40,"VS CPU",GO_VS); add(132,24,116,40,"PRACTICE",GO_PRACTICE); add(8,76,116,40,"LOBBY",GO_CUSTOM); add(132,76,116,40,"SETTINGS",GO_SETTINGS); add(8,128,116,40,"LAN PLAY",GO_MULTI); add(132,128,116,40,"EXIT",GO_EXIT); add(226,2,28,20,"?",HELP); }
+  if(screenState==STATE_MULTI) drawNetMenu();
   if(screenState==STATE_SELECT){ text(8,8,"SELECT STAGE",white); number(120,8,page+1); text(134,8,"/4",white);
     for(int i=0;i<6&&page*6+i<=STAGE_COUNT;i++){ int id=page*6+i; add(8+(i&1)*124,26+(i/2)*40,116,34,id==STAGE_COUNT?"RANDOM":stages[id].name,STAGE+id); }
     { static const char *modes[3]={"BRAWL","KING","BOMB"}; add(196,2,56,22,modes[gameMode],MODE); }
@@ -55,19 +49,13 @@ void drawUi(void){ u16 white=RGB15(31,31,31); count=0; if(showCover){ dmaCopy(co
   if(screenState==STATE_VICTORY){ int w=0; for(int i=1;i<fighterCount;i++) if(fighters[i].wins>fighters[w].wins) w=i; text(70,30,colors[colorIndex[w]],RGB15(31,31,0)); text(130,30,"WINS!",RGB15(31,31,0)); if(netState) add(40,100,176,40,"MAIN MENU",GO_MENU); else { add(40,70,176,40,"REMATCH",REMATCH); add(40,122,176,40,"CHANGE MAP",CHANGE_MAP); } } }
 static int limit(int v,int low,int high){ return v<low?low:v>high?high:v; }
 static void perform(int a){
+  if(a>=NET_ACTION){ netMenuAction(a); return; }
   if(a==GO_VS||a==GO_PRACTICE){ botEnabled=a==GO_VS; screenState=STATE_SELECT; }
   if(a==GO_CUSTOM) screenState=STATE_CUSTOM;
   if(a==GO_SETTINGS) screenState=STATE_SETTINGS;
-  if(a==GO_MENU){ if(netState) wifiClose(); screenState=STATE_MENU; paused=0; resetRound(); }
+  if(a==GO_MENU){ netMenuReset(); screenState=STATE_MENU; paused=0; resetRound(); }
   if(a!=GO_HOST&&a!=GO_JOIN&&a!=TYPE_OK) multiNotice=0;
   if(a==GO_MULTI){ screenState=STATE_MULTI; randomStage=0; }
-  if(a==LINK) useLan=!useLan;
-  if(a==TYPE_BACK) typing=0;
-  if(a==GO_JOIN&&useLan){ typing=1; return; }
-  if(a>=TYPE_KEY&&a<TYPE_KEY+12){ int k=a-TYPE_KEY; if(k==11){ if(addressLength) address[--addressLength]=0; } else if(addressLength<15){ address[addressLength++]="123456789.0"[k]; address[addressLength]=0; } }
-  if(a==GO_HOST||a==GO_JOIN||a==TYPE_OK){ int host=a==GO_HOST; typing=0; multiNotice=!(useLan?lanOpen(host?0:address):wifiOpen()); if(!multiNotice) netBegin(host,wifiRoom()); }
-  if(a==NET_MAP){ level=(level+1)%STAGE_COUNT; resetRound(); }
-  if(a==NET_CPUS) opponents=opponents%7+1;
   if(a==GO_EXIT) exit(0);
   if(a==CHANGE_MAP) screenState=STATE_SELECT;
   if(a==REMATCH) startMatch();
