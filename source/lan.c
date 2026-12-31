@@ -1,12 +1,18 @@
 #include <nds.h>
 #include <dswifi9.h>
+#include <wfc.h>
+#include <errno.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
 #include "net.h"
 #include "lan.h"
-#define CONNECT_TIMEOUT 1800
+#define CONNECT_TIMEOUT 2700
+#define MAX_ATTEMPTS 5
+#define SETTLE_FRAMES 60
+LanDiagnostics lanDiagnostics;
+static int attemptFrame;
 int lanStatus, lanFailedStep;
 static int channel=-1, hasPeer, initialized, frames;
 static struct sockaddr_in peer;
@@ -21,16 +27,21 @@ static void closeSocket(void){ if(channel>=0) closesocket(channel); channel=-1; 
 void lanShutdown(void){ closeSocket(); if(initialized) Wifi_DisconnectAP(); lanStatus=LAN_IDLE; hasPeer=0; }
 static const NetTransport lanTransport={lanSend,lanPoll,lanShutdown};
 static void fail(void){ lanFailedStep=lanStatus; closeSocket(); if(initialized) Wifi_DisconnectAP(); lanStatus=LAN_FAILED; }
+static void beginAttempt(void){ wfcLoadFromNvram(); lanDiagnostics.slots=wfcGetNumSlots(); lanDiagnostics.started=wfcBeginAutoConnect(); lanDiagnostics.attempts++; attemptFrame=frames; lanStatus=LAN_SEARCHING; }
 static void openSocket(void){ struct sockaddr_in local; int enabled=1; memset(&local,0,sizeof(local)); local.sin_family=AF_INET; local.sin_port=htons(NET_PORT);
-  channel=socket(AF_INET,SOCK_DGRAM,0); if(channel<0||bind(channel,(struct sockaddr*)&local,sizeof(local))<0||ioctl(channel,FIONBIO,&enabled)<0){ fail(); return; } lanStatus=LAN_READY; }
+  errno=0; channel=socket(AF_INET,SOCK_DGRAM,0); if(channel<0||bind(channel,(struct sockaddr*)&local,sizeof(local))<0||ioctl(channel,FIONBIO,&enabled)<0){ lanDiagnostics.error=errno; lanStatus=LAN_DHCP+1; fail(); return; } lanStatus=LAN_READY; }
 static void readName(void){ int n=0; for(int i=0;i<PersonalData->nameLen&&n<NET_NAME-1;i++){ int c=PersonalData->name[i]; if(c>='a'&&c<='z') c-=32; if(c>=32&&c<=90) netLocalName[n++]=c; } if(n) netLocalName[n]=0; }
-void lanOpen(const char *hostIp){ lanShutdown(); netTransport=&lanTransport; readName(); frames=0; lanFailedStep=0; lanStatus=LAN_STARTING;
+void lanOpen(const char *hostIp){ lanShutdown(); netTransport=&lanTransport; readName(); memset(&lanDiagnostics,0,sizeof(lanDiagnostics)); frames=0; lanFailedStep=0; lanStatus=LAN_STARTING;
   if(hostIp){ memset(&peer,0,sizeof(peer)); peer.sin_family=AF_INET; peer.sin_port=htons(NET_PORT); peer.sin_addr.s_addr=parseAddress(hostIp); hasPeer=1; } }
 void lanUpdate(void){ if(lanStatus<LAN_STARTING||lanStatus>LAN_DHCP) return;
   if(keysDown()&KEY_B){ lanShutdown(); netClose(); return; }
   if(++frames>CONNECT_TIMEOUT){ fail(); return; }
   if(frames<3) return;
   if(!initialized){ if(!Wifi_InitDefault(INIT_ONLY)){ fail(); return; } initialized=1; }
-  if(frames==3){ Wifi_AutoConnect(); lanStatus=LAN_SEARCHING; return; }
-  int s=Wifi_AssocStatus();
-  if(s==ASSOCSTATUS_SEARCHING) lanStatus=LAN_SEARCHING; else if(s==ASSOCSTATUS_ASSOCIATING) lanStatus=LAN_ASSOCIATING; else if(s==ASSOCSTATUS_ACQUIRINGDHCP) lanStatus=LAN_DHCP; else if(s==ASSOCSTATUS_ASSOCIATED) openSocket(); else if(frames>180) fail(); }
+  if(frames==3){ beginAttempt(); return; }
+  int s=Wifi_AssocStatus(); lanDiagnostics.assoc=s; lanDiagnostics.radio=wlmgrGetState(); lanDiagnostics.frames=frames;
+  if(s==ASSOCSTATUS_ASSOCIATED) openSocket();
+  else if(s==ASSOCSTATUS_SEARCHING) lanStatus=LAN_SEARCHING;
+  else if(s==ASSOCSTATUS_ASSOCIATING) lanStatus=LAN_ASSOCIATING;
+  else if(s==ASSOCSTATUS_ACQUIRINGDHCP) lanStatus=LAN_DHCP;
+  else if(frames-attemptFrame>SETTLE_FRAMES){ if(lanDiagnostics.attempts<MAX_ATTEMPTS) beginAttempt(); else fail(); } }
