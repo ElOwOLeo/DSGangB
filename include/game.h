@@ -15,7 +15,7 @@ enum { ROPES=1, WIND, PIT, CABLES, WATER, CRANE, BRIDGE, TRAFFIC };
 enum { SOLID, GLASS, LIFT_BOX, SWING };
 enum { PAD_RIGHT=1, PAD_LEFT=2, PAD_UP=4, PAD_DOWN=8, GRAB_L=16, GRAB_R=32, PUNCH_L=64, PUNCH_R=128, JUMP=256, LIFT=512, EMOTE=1024, FLOP=2048 };
 typedef struct { int pos[3], prev[3], radius, health, pinned, ghost; } Node;
-typedef struct { int thrown, mantle, wearing, grip, regen, flop, out, top[2], breath, stability, stun, knockout, faceX, faceZ, wins, walk, butt, grab[2], punch[2], cooldown[2]; } Fighter;
+typedef struct { int emoting, thrown, mantle, wearing, grip, regen, flop, out, top[2], breath, stability, stun, knockout, faceX, faceZ, wins, walk, butt, grab[2], punch[2], cooldown[2]; } Fighter;
 typedef struct { int pos[3], vel[3], life; } Particle;
 typedef struct { short x, z, halfX, halfZ, top, bottom, kind; } Box;
 typedef struct { const char *name; int hazard, slippery, spawn; Box boxes[MAX_BOXES]; } StageDef;

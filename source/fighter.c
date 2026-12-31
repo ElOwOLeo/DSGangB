@@ -26,6 +26,7 @@ static void strike(int who,int hand){ Fighter *f=&fighters[who]; int h=who*BODY+
 void controlFighter(int who,int keys,int old){ Fighter *f=&fighters[who]; int b=who*BODY, hit=keys&~old;
   int dx=!!(keys&PAD_RIGHT)-!!(keys&PAD_LEFT), dz=!!(keys&PAD_DOWN)-!!(keys&PAD_UP);
   if(f->out) return;
+  f->emoting=(keys&EMOTE)&&!f->knockout;
   if(keys&FLOP){ f->grab[0]=f->grab[1]=-1; f->flop=1; return; }
   f->flop=0;
   int holding=f->grab[0]>=0||f->grab[1]>=0;
